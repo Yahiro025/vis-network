@@ -820,6 +820,68 @@ describe("Network", function () {
       });
     });
 
+    describe("label alignment", function () {
+      /**
+       * Draw the label of an edge and record where its text ends up.
+       * @param {object|string} font the font option of the edge
+       * @param {point} from the position of the from node
+       * @param {point} to the position of the to node
+       * @returns {point} the center of the text on the canvas
+       */
+      function drawnAt(font, from, to) {
+        const network = new Network(
+          document.getElementById("mynetwork"),
+          {
+            nodes: [
+              { id: 1, ...from },
+              { id: 2, ...to },
+            ],
+            edges: [{ id: "e", from: 1, to: 2, label: "label" }],
+          },
+          { physics: false, edges: { smooth: false, font } },
+        );
+        const edge = network.body.edges.e;
+        const ctx = network.canvas.getContext();
+        const origin = { x: 0, y: 0 };
+        let angle = 0;
+        let text;
+        ctx.translate = (x, y) => Object.assign(origin, { x, y });
+        ctx.rotate = (value) => (angle = value);
+        ctx.strokeText = () => {};
+        ctx.fillText = (_text, x, y) => (text = { x, y });
+        edge.drawLabel(ctx, edge.edgeType.getViaNode());
+
+        const x = text.x + edge.labelModule.size.width / 2;
+        return {
+          x: origin.x + x * Math.cos(angle) - text.y * Math.sin(angle),
+          y: origin.y + x * Math.sin(angle) + text.y * Math.cos(angle),
+        };
+      }
+
+      const left = { x: 100, y: 200 };
+      const right = { x: 300, y: 200 };
+
+      ["horizontal", "top", "middle", "bottom"].forEach(function (align) {
+        it(`draws a "${align}" label on a level edge in both directions`, function () {
+          const leftToRight = drawnAt({ align }, left, right);
+          const rightToLeft = drawnAt({ align }, right, left);
+          expect(leftToRight.x).to.be.closeTo(200, 1e-9);
+          expect(leftToRight.y).to.be.closeTo(200, 10);
+          expect(rightToLeft.x).to.be.closeTo(leftToRight.x, 1e-9);
+          expect(rightToLeft.y).to.be.closeTo(leftToRight.y, 1e-9);
+        });
+      });
+
+      it("draws a label with a font string on the edge", function () {
+        const font = "14px arial";
+        const level = drawnAt(font, right, left);
+        expect(level.x).to.be.closeTo(200, 1e-9);
+        const sloped = drawnAt(font, left, { x: 300, y: 400 });
+        expect(sloped.x).to.be.closeTo(200, 1e-9);
+        expect(sloped.y).to.be.closeTo(300, 10);
+      });
+    });
+
     it("sets inherit color option for specific edge", function () {
       const container = document.getElementById("mynetwork");
       const data = createDataforColorChange();
